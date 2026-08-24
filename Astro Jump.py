@@ -67,7 +67,7 @@ def salvar_ranking(nome, pontos):
     ranking.sort(key=lambda x: x[1], reverse=True)
     
     # mantém só top 10
-    ranking = ranking[:5]
+    ranking = ranking[:10]
     
     with open("ranking.txt", "w") as f:
         for n, p in ranking:
@@ -186,30 +186,27 @@ def tela_ranking():
                 e[1] = 0
         
         titulo = fonte_titulo.render("HALL DA FAMA", True, (255,210,120))
-        tela.blit(titulo, (LARGURA//2 - titulo.get_width()//2, 70))
+        tela.blit(titulo, (LARGURA//2 - titulo.get_width()//2, 25))
         
         if novo_recorde:
-            texto_piscando(
-                "NEW RECORD!",
-                fonte_titulo,
-                (255,120,120),
-                LARGURA//2,
-                120
-            )
+            desenhar_banner_recorde(LARGURA//2, 100, pygame.time.get_ticks())
             
         # painel
-        painel = pygame.Rect(LARGURA//2 - 260, 150, 520, 340)
+        painel = pygame.Rect(LARGURA//2 - 260, 130, 520, 350)
         pygame.draw.rect(tela,(15,14,40), painel, border_radius=18)
         pygame.draw.rect(tela, (255,180,80), painel, 3, border_radius=18)
         
         if not ranking:
             vazio = fonte.render("Nenhum recorde ainda", True, (180,180,200))
-            tela.blit(vazio, (LARGURA//2 - vazio.get_width()//2, 300))
+            tela.blit(vazio, (LARGURA//2 - vazio.get_width()//2, painel.centery - 15))
         else:
-            y = 180
+            fonte_linha = pygame.font.SysFont("Arial", 26)
+            y = 150
+            espaco_linha = min(32, (painel.height - 30) // len(ranking))
             for i, (nome, pontos) in enumerate(ranking):
                 
-                desenhar_medalha(i+1, LARGURA//2 - 190, y + 12)
+                if i < 3:
+                    desenhar_medalha(i+1, LARGURA//2 - 190, y + espaco_linha//2)
                     
                 # Cor RGB para o nome
                 r = int((math.sin(clock_rgb + i) + 1) * 127)
@@ -218,15 +215,15 @@ def tela_ranking():
                 cor_nome = (r, g, b)
                 
                 # Texto
-                txt_pos = fonte.render(f"{i+1:2d}.", True, (200,200,255))
-                txt_nome = fonte.render(nome, True, cor_nome)
-                txt_pts = fonte.render(str(pontos), True, (255,180,120))
+                txt_pos = fonte_linha.render(f"{i+1:2d}.", True, (200,200,255))
+                txt_nome = fonte_linha.render(nome, True, cor_nome)
+                txt_pts = fonte_linha.render(str(pontos), True, (255,180,120))
                 
                 tela.blit(txt_pos, (LARGURA//2 - 240, y))
                 tela.blit(txt_nome, (LARGURA//2 - 170, y))
-                tela.blit(txt_pts, (LARGURA//2 + 160, y))
+                tela.blit(txt_pts, (LARGURA//2 + 220 - txt_pts.get_width(), y))
                 
-                y += 38
+                y += espaco_linha
                 
         pygame.draw.rect(tela, (30,30,60), botao_voltar, border_radius=14)
         
@@ -265,9 +262,49 @@ def desenhar_medalha(pos, x, y):
     pygame.draw.circle(tela, cor, (x,y), 10)
     pygame.draw.circle(tela, (255, 255, 255), (x,y), 10, 2)
     
+def desenhar_engrenagem(cx, cy, raio, cor):
+    """Desenha um ícone de engrenagem simples usando formas do pygame
+    (evita depender de um caractere Unicode que pode não existir na fonte)."""
+    num_dentes = 8
+    raio_dente = raio * 0.34
+    for i in range(num_dentes):
+        ang = (2 * math.pi / num_dentes) * i
+        x = cx + math.cos(ang) * raio
+        y = cy + math.sin(ang) * raio
+        pygame.draw.circle(tela, cor, (int(x), int(y)), int(raio_dente))
+
+    pygame.draw.circle(tela, cor, (cx, cy), int(raio * 0.78))
+    pygame.draw.circle(tela, (20, 20, 40), (cx, cy), int(raio * 0.38))
+
+
+def desenhar_banner_recorde(x, y, tempo_ms):
+    """Banner de 'novo recorde' com brilho pulsante suave, no lugar do
+    texto que piscava rápido e feio."""
+    fonte = pygame.font.SysFont("Arial", 42, bold=True)
+    escala = 1 + 0.08 * math.sin(tempo_ms / 220)
+
+    base = fonte.render("NOVO RECORDE!", True, (255, 220, 110))
+    sombra = fonte.render("NOVO RECORDE!", True, (110, 60, 0))
+
+    largura = max(1, int(base.get_width() * escala))
+    altura = max(1, int(base.get_height() * escala))
+    base = pygame.transform.smoothscale(base, (largura, altura))
+    sombra = pygame.transform.smoothscale(sombra, (largura, altura))
+
+    caixa = pygame.Rect(0, 0, largura + 50, altura + 24)
+    caixa.center = (x, y)
+
+    fundo = pygame.Surface((caixa.width, caixa.height), pygame.SRCALPHA)
+    pygame.draw.rect(fundo, (45, 30, 10, 170), fundo.get_rect(), border_radius=18)
+    brilho = int(80 + 60 * (math.sin(tempo_ms / 220) + 1) / 2)
+    pygame.draw.rect(fundo, (255, 200, 90, brilho + 60), fundo.get_rect(), 3, border_radius=18)
+    tela.blit(fundo, caixa.topleft)
+
+    tela.blit(sombra, (x - largura // 2 + 3, y - altura // 2 + 3))
+    tela.blit(base, (x - largura // 2, y - altura // 2))
+
+
 def explosao_estrelas():
-    fonte = pygame.font.SysFont("Arial", 48, bold=True)
-    
     estrelas = []
     for _ in range(120):
         estrelas.append({
@@ -278,7 +315,7 @@ def explosao_estrelas():
             "vida": random.uniform(20,40)
         })
         
-    for _ in range(40):
+    for quadro in range(110):
         tela.fill((5,5,25))
         for e in estrelas:
             e["x"] += e["vx"]
@@ -292,50 +329,104 @@ def explosao_estrelas():
                     2
                 )
         
-        tempo = pygame.time.get_ticks()
-        if (tempo // 2500) % 2 == 0:
-            texto = fonte.render("NEW RECORD!", True, (255, 220, 80))
-            sombra = fonte.render("NEW RECORD!", True, (80, 40, 0))
-            
-            tela.blit(
-                sombra,
-                (LARGURA//2 - texto.get_width()//2 + 3, ALTURA//2 - 80)
-            )
-            tela.blit(
-                texto,
-                (LARGURA//2 - texto.get_width()//2, ALTURA//2 - 85)
-            )
-   
-    
-                
+        desenhar_banner_recorde(LARGURA//2, ALTURA//2 - 80, quadro * 16)
+        
         pygame.display.update()
         clock.tick(60)
         
+def atualizar_volumes():
+    """Aplica o volume atual à música e a todos os efeitos sonoros."""
+    pygame.mixer.music.set_volume(volume_geral)
+    som_select.set_volume(volume_geral)
+    som_new_record.set_volume(volume_geral)
+    som_rank.set_volume(volume_geral)
+    som_jump.set_volume(volume_geral)
+
+
 def tela_configuracoes():
     global volume_geral
     
-    fonte = pygame.font.SysFont("Arial", 36, bold=True)
+    fonte_titulo = pygame.font.SysFont("Arial", 44, bold=True)
+    fonte = pygame.font.SysFont("Arial", 28, bold=True)
+    fonte_secao = pygame.font.SysFont("Arial", 24, bold=True)
+    fonte_info = pygame.font.SysFont("Arial", 22)
+    
+    botao_voltar = pygame.Rect(LARGURA//2 - 120, 500, 240, 60)
+    
     rodando = True
     
     while rodando:
         tela.fill((5, 5, 20))
         
-        titulo = fonte.render("CONFIGURAÇÕES", True, (180, 220, 255))
-        tela.blit(titulo, (LARGURA//2 - titulo.get_width()//2, 80))
+        titulo = fonte_titulo.render("CONFIGURAÇÕES", True, (180, 220, 255))
+        tela.blit(titulo, (LARGURA//2 - titulo.get_width()//2, 40))
+        
+        # ---------------- VOLUME ----------------
+        secao_vol = fonte_secao.render("VOLUME", True, (255, 200, 100))
+        tela.blit(secao_vol, (LARGURA//2 - 150, 120))
         
         barra_x = LARGURA//2 - 150
-        barra_y = 250
+        barra_y = 195
         largura_barra = 300
         
-        pygame.draw.rect(tela, (50,50,80), (barra_x, barra_y, largura_barra, 10))
+        pygame.draw.rect(tela, (50,50,80), (barra_x, barra_y, largura_barra, 10), border_radius=5)
         pygame.draw.rect(
             tela,
             (120,180,255),
-            (barra_x, barra_y, int(largura_barra * volume_geral), 10)
+            (barra_x, barra_y, int(largura_barra * volume_geral), 10),
+            border_radius=5
+        )
+        pygame.draw.circle(
+            tela, (255,255,255),
+            (barra_x + int(largura_barra * volume_geral), barra_y + 5), 9
         )
         
-        texto_vol = fonte.render(f"VOLUME: {int(volume_geral*100)}%", True, (255,255,255))
-        tela.blit(texto_vol, (LARGURA//2 - texto_vol.get_width()//2, 200))
+        texto_vol = fonte.render(f"{int(volume_geral*100)}%", True, (255,255,255))
+        tela.blit(texto_vol, (LARGURA//2 - texto_vol.get_width()//2, 155))
+        
+        dica_vol = fonte_info.render("Use as setas ESQUERDA / DIREITA", True, (150,150,180))
+        tela.blit(dica_vol, (LARGURA//2 - dica_vol.get_width()//2, 220))
+        
+        # ---------------- CONTROLES ----------------
+        secao_ctrl = fonte_secao.render("CONTROLES", True, (255, 200, 100))
+        tela.blit(secao_ctrl, (LARGURA//2 - 150, 280))
+        
+        linhas_controle = [
+            ("ESPAÇO", "Pular (Jogador 1)"),
+            ("W", "Pular (Jogador 2)"),
+            ("MOUSE", "Clicar nos botões"),
+        ]
+        
+        y_ctrl = 320
+        for tecla, acao in linhas_controle:
+            caixa_tecla = pygame.Rect(LARGURA//2 - 150, y_ctrl, 130, 40)
+            pygame.draw.rect(tela, (30,30,60), caixa_tecla, border_radius=10)
+            pygame.draw.rect(tela, (120,180,255), caixa_tecla, 2, border_radius=10)
+            
+            txt_tecla = fonte_info.render(tecla, True, (200,220,255))
+            tela.blit(
+                txt_tecla,
+                (caixa_tecla.centerx - txt_tecla.get_width()//2,
+                 caixa_tecla.centery - txt_tecla.get_height()//2)
+            )
+            
+            txt_acao = fonte_info.render(acao, True, (220,220,220))
+            tela.blit(
+                txt_acao,
+                (caixa_tecla.right + 20, caixa_tecla.centery - txt_acao.get_height()//2)
+            )
+            
+            y_ctrl += 52
+        
+        # ---------------- BOTÃO VOLTAR ----------------
+        pygame.draw.rect(tela, (30,30,60), botao_voltar, border_radius=14)
+        pygame.draw.rect(tela, (120,180,255), botao_voltar, 2, border_radius=14)
+        txt_btn = fonte.render("VOLTAR", True, (180,220,255))
+        tela.blit(
+            txt_btn,
+            (botao_voltar.centerx - txt_btn.get_width()//2,
+             botao_voltar.centery - txt_btn.get_height()//2)
+        )
         
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -345,12 +436,16 @@ def tela_configuracoes():
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_LEFT:
                     volume_geral = max(0, volume_geral - 0.05)
+                    atualizar_volumes()
                 if event.key == pygame.K_RIGHT:
                     volume_geral = min(1, volume_geral + 0.05)
+                    atualizar_volumes()
                 if event.key == pygame.K_ESCAPE:
                     rodando = False
-                    
-                pygame.mixer.music.set_volume(volume_geral)
+            
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if botao_voltar.collidepoint(event.pos):
+                    rodando = False
                 
         pygame.display.update()
         clock.tick(60)
@@ -490,12 +585,11 @@ def menu_inicial():
         texto1 = fonte_opcao.render("1 JOGADOR", True, (120,180,255))
         texto2 = fonte_opcao.render("2 JOGADORES", True, (255,120,120))
         texto3 = fonte_opcao.render("RANKING", True, (255,200,100))
-        icone = fonte_opcao.render("⨷", True, (200, 200, 255))
         
         tela.blit(texto1, (botao1.x + 55, botao1.y + 20))
         tela.blit(texto2, (botao2.x + 35, botao2.y + 20))
         tela.blit(texto3, (botao3.x + 75, botao3.y + 20))
-        tela.blit(icone, (botao_config.x + 8, botao_config.y + 5))
+        desenhar_engrenagem(botao_config.centerx, botao_config.centery, 13, (200, 200, 255))
 
         # -------- CLIQUE DO MOUSE --------
         for event in pygame.event.get():
@@ -581,12 +675,12 @@ def game_over(p1_score,p2_score,modo):
         titulo = fonte_grande.render("GAME OVER", True, (255, 120, 120))
         tela.blit(titulo, (LARGURA//2 - titulo.get_width()//2, 100))
 
-        tela.blit(fonte_media.render(f"P1: {p1_score}", True, (255, 220, 120)),
-                  (LARGURA//2 - 80, 250))
+        txt_p1 = fonte_media.render(f"Jogador 1: {p1_score}", True, (255, 220, 120))
+        tela.blit(txt_p1, (LARGURA//2 - txt_p1.get_width()//2, 250))
 
         if modo == 2:
-            tela.blit(fonte_media.render(f"P2: {p2_score}", True, (255, 130, 130)),
-                      (LARGURA//2 - 80, 290))
+            txt_p2 = fonte_media.render(f"Jogador 2: {p2_score}", True, (255, 130, 130))
+            tela.blit(txt_p2, (LARGURA//2 - txt_p2.get_width()//2, 290))
 
         pygame.draw.rect(tela, (20, 20, 40), botao_restart, border_radius=15)
         pygame.draw.rect(tela, (20, 20, 40), botao_menu, border_radius=15)
@@ -661,7 +755,9 @@ def game(modo):
     # Obstáculos
     largura_asteroide = 60
     altura_asteroide = random.randint(100, 400)
-    distancia = 210
+    distancia_base = 210
+    distancia_min = 145
+    distancia = distancia_base
     velocidade_base = 4
     velocidade_asteroide = velocidade_base
     asteroide_x = LARGURA
@@ -669,9 +765,12 @@ def game(modo):
     pontuacao2 = 0
     vivo1 = True
     vivo2 = True
+    
+    mostrar_fase_timer = 0
+    fonte_fase = pygame.font.SysFont("Arial", 46, bold=True)
 
     # Fonte
-    fonte = pygame.font.SysFont("Arial", 32)
+    fonte = pygame.font.SysFont("Arial", 26, bold=True)
     
     fase = 1
 
@@ -723,28 +822,22 @@ def game(modo):
             velocidade_astro2 += gravidade
             astro2_y += velocidade_astro2
 
-        # Impede que saiam da tela (corrigido para usar as mesmas variáveis de velocidade)
-        if astro1_y > ALTURA - 20:
-            astro1_y = ALTURA - 20
-            velocidade_astro1 = 0
-        if astro1_y < 0:
-            astro1_y = 0
-            velocidade_astro1 = 0
-            
-        if astro2_y > ALTURA - 20:
-            astro2_y = ALTURA - 20
-            velocidade_astro2 = 0
-        if astro2_y < 0:
-            astro2_y = 0
-            velocidade_astro2 = 0
+        # Se sair da tela (por cima ou por baixo), o jogador morre
+        # (antes ficava "preso" na borda e nunca perdia)
             
         # Dificuldade Progressiva
-        # a cada ponto a velocidade aumenta  um pouquinho
-        velocidade_asteroide = velocidade_base + (pontuacao1 * 0.12)
+        # quanto maior a pontuação, mais rápido e mais apertado fica
+        maior_pontuacao_atual = max(pontuacao1, pontuacao2)
+        velocidade_asteroide = velocidade_base + (maior_pontuacao_atual * 0.15)
         
-        # limitee pra não ficar impossivel
-        if velocidade_asteroide > 10:
-            velocidade_asteroide = 10
+        # limite pra não ficar impossivel
+        if velocidade_asteroide > 13:
+            velocidade_asteroide = 13
+            
+        # o corredor entre os asteroides vai encolhendo aos poucos
+        distancia = distancia_base - int(maior_pontuacao_atual * 0.7)
+        if distancia < distancia_min:
+            distancia = distancia_min
             
         # Movimento do Asteroide
         asteroide_x -= velocidade_asteroide
@@ -789,19 +882,19 @@ def game(modo):
             pygame.draw.circle(tela, (200,20,20), (astro2_x, int(astro2_y)), 18)
          
         # Pontuação
-        texto1 = fonte.render(f"P1: {pontuacao1}", True, AMARELO)
+        texto1 = fonte.render(f"Jogador 1: {pontuacao1}", True, AMARELO)
         tela.blit(texto1, (10,10))
         
         if modo == 2:
-            texto2 = fonte.render(f"P2: {pontuacao2}", True, VERMELHO)
-            tela.blit(texto2, (LARGURA - 110, 10))
+            texto2 = fonte.render(f"Jogador 2: {pontuacao2}", True, VERMELHO)
+            tela.blit(texto2, (LARGURA - texto2.get_width() - 10, 10))
             
         texto_recorde = fonte.render(
-            f"RECORDE: {recorde}",
+            f"Recorde: {recorde}",
             True,
             (255,200,100)
         )
-        tela.blit(texto_recorde, (LARGURA//2 - 90, 10))
+        tela.blit(texto_recorde, (LARGURA//2 - texto_recorde.get_width()//2, 10))
         
         # Sistema de fase
         maior_pontuacao = max(pontuacao1, pontuacao2)
@@ -809,6 +902,15 @@ def game(modo):
         
         if nova_fase != fase:
             fase = nova_fase
+            mostrar_fase_timer = 80
+            som_select.play()
+            
+        if mostrar_fase_timer > 0:
+            txt_fase = fonte_fase.render(f"FASE {fase}", True, (255,255,255))
+            sombra_fase = fonte_fase.render(f"FASE {fase}", True, (0,0,0))
+            tela.blit(sombra_fase, (LARGURA//2 - txt_fase.get_width()//2 + 3, ALTURA//2 - 147))
+            tela.blit(txt_fase, (LARGURA//2 - txt_fase.get_width()//2, ALTURA//2 - 150))
+            mostrar_fase_timer -= 1
          
          
         # Colisão
